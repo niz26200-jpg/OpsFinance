@@ -1,0 +1,33 @@
+name: MYOPS Finance candidate validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    # Requires an existing dedicated, disposable runner with this label.
+    runs-on: [self-hosted, linux, x64, myops-finance-uat]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: niz262025-hub/OpsFinance
+          ref: f18aa2a5f35136a11427f0a6d545291c85a18d11
+          persist-credentials: false
+      - name: Check local runtime
+        run: |
+          node -e 'if (Number(process.versions.node.split(".")[0]) !== 22) process.exit(1)'
+          npm --version
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:database
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      - name: Run desktop browser test
+        run: npx --no-install playwright test tests/e2e/release-public.spec.ts --project=desktop
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
